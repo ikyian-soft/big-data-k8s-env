@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: resourcemanager
+  namespace: hadoop
+spec:
+  selector:
+    app: resourcemanager
+  ports:
+    - name: scheduler
+      port: 8030
+      targetPort: 8030
+    - name: resource-tracker
+      port: 8031
+      targetPort: 8031
+    - name: client
+      port: 8032
+      targetPort: 8032
+    - name: admin
+      port: 8033
+      targetPort: 8033
+    - name: web
+      port: 8088
+      targetPort: 8088
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resourcemanager
+  namespace: hadoop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: resourcemanager
+  template:
+    metadata:
+      labels:
+        app: resourcemanager
+    spec:
+      initContainers:
+        - name: wait-for-hdfs
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z namenode 8020; do echo waiting for namenode; sleep 2; done"]
+      containers:
+        - name: resourcemanager
+          image: bde2020/hadoop-resourcemanager:2.0.0-hadoop3.2.1-java8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8088
+              name: web
+          envFrom:
+            - configMapRef:
+                name: hadoop-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nodemanager
+  namespace: hadoop
+spec:
+  selector:
+    app: nodemanager
+  ports:
+    - name: web
+      port: 8042
+      targetPort: 8042
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nodemanager
+  namespace: hadoop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nodemanager
+  template:
+    metadata:
+      labels:
+        app: nodemanager
+    spec:
+      initContainers:
+        - name: wait-for-resourcemanager
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z resourcemanager 8032; do echo waiting for resourcemanager; sleep 2; done"]
+      containers:
+        - name: nodemanager
+          image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8042
+              name: web
+          envFrom:
+            - configMapRef:
+                name: hadoop-config

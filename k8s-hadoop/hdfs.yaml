@@ -1,0 +1,115 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: namenode
+  namespace: hadoop
+spec:
+  selector:
+    app: namenode
+  ports:
+    - name: rpc
+      port: 8020
+      targetPort: 8020
+    - name: web
+      port: 9870
+      targetPort: 9870
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: namenode
+  namespace: hadoop
+spec:
+  serviceName: namenode
+  replicas: 1
+  selector:
+    matchLabels:
+      app: namenode
+  template:
+    metadata:
+      labels:
+        app: namenode
+    spec:
+      containers:
+        - name: namenode
+          image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8020
+              name: rpc
+            - containerPort: 9870
+              name: web
+          envFrom:
+            - configMapRef:
+                name: hadoop-config
+          volumeMounts:
+            - name: namenode-data
+              mountPath: /hadoop/dfs/name
+  volumeClaimTemplates:
+    - metadata:
+        name: namenode-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datanode
+  namespace: hadoop
+spec:
+  selector:
+    app: datanode
+  ports:
+    - name: data
+      port: 9864
+      targetPort: 9864
+    - name: ipc
+      port: 9867
+      targetPort: 9867
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: datanode
+  namespace: hadoop
+spec:
+  serviceName: datanode
+  replicas: 1
+  selector:
+    matchLabels:
+      app: datanode
+  template:
+    metadata:
+      labels:
+        app: datanode
+    spec:
+      initContainers:
+        - name: wait-for-namenode
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z namenode 8020; do echo waiting for namenode; sleep 2; done"]
+      containers:
+        - name: datanode
+          image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9864
+              name: data
+            - containerPort: 9867
+              name: ipc
+          envFrom:
+            - configMapRef:
+                name: hadoop-config
+          volumeMounts:
+            - name: datanode-data
+              mountPath: /hadoop/dfs/data
+  volumeClaimTemplates:
+    - metadata:
+        name: datanode-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi

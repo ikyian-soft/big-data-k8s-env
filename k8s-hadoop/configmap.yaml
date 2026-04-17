@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hadoop-config
+  namespace: hadoop
+data:
+  CLUSTER_NAME: local-hadoop
+  CORE_CONF_fs_defaultFS: hdfs://namenode:8020
+  CORE_CONF_hadoop_http_staticuser_user: root
+  HDFS_CONF_dfs_replication: "1"
+  HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+  HDFS_CONF_dfs_permissions_enabled: "false"
+  YARN_CONF_yarn_resourcemanager_hostname: resourcemanager
+  YARN_CONF_yarn_nodemanager_aux___services: mapreduce_shuffle
+  YARN_CONF_yarn_log___aggregation___enable: "true"
+  YARN_CONF_yarn_nodemanager_vmem___check___enabled: "false"
+  MAPRED_CONF_mapreduce_framework_name: yarn
+  MAPRED_CONF_mapreduce_map_memory_mb: "512"
+  MAPRED_CONF_mapreduce_reduce_memory_mb: "512"
+  MAPRED_CONF_mapreduce_map_java_opts: -Xmx384m
+  MAPRED_CONF_mapreduce_reduce_java_opts: -Xmx384m
